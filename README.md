@@ -36,6 +36,7 @@ database/
     ├── 06_procedures.sql                  # 检索、注册、事务式诗集收录(4 个存储过程)
     ├── 07_seed_data.sql
     ├── 08_expand_data.sql
+    ├── 09_advanced_search.sql             # 多值包含/排除检索(独立安装)
     └── 01_poetry_schema_mysql.sql         # 01—03 的单文件合并版本
 ```
 
@@ -48,10 +49,12 @@ database/
 - 用户角色为 `user/admin`，账户状态为 `active/disabled`；管理员账户通过停用保留，不物理删除；密码字段仅保存哈希。
 - 数据库排序规则使用户名和邮箱按不区分大小写方式比较；ISBN 写入前移除连字符，并将末位 `x` 统一为大写 `X`。
 - `poem_comment.like_count` 是导入或统计值，不表示逐用户点赞关系。
+- `sp_search_poems_advanced` 为关键词、诗人、流派、年份、诗集筛选提供多值包含/排除；关键词在标题或正文中按子串匹配。当前 Django 接口尚未调用此过程，原 API 行为不变。
+- 高级检索中，同一筛选项的多个包含值按 OR 匹配，多个排除值按“任一命中即排除”处理；诗人 ID 与姓名是同一筛选项的两种匹配方式。关键词、诗人、流派、年份、诗集之间按 AND 组合。多值参数传 JSON 数组，`NULL` 或空数组表示不筛选；`p_year_from` 和 `p_year_to` 仍是可选的单个范围边界。
 
 ## 初始化数据库
 
-在 MySQL 客户端依次执行 `sql/01_create_database.sql` 至 `sql/08_expand_data.sql`。若只需创建数据库和结构，可执行 `01`、`02`、`03`；`01_poetry_schema_mysql.sql` 是这三步的合并版本，不要与前三个脚本重复执行。
+在 MySQL 客户端依次执行 `sql/01_create_database.sql` 至 `sql/08_expand_data.sql`，再执行 `sql/09_advanced_search.sql`。若只需创建数据库和结构，可执行 `01`、`02`、`03`；`01_poetry_schema_mysql.sql` 是这三步的合并版本，不要与前三个脚本重复执行。已有数据库只需单独执行 `09_advanced_search.sql` 即可安装高级检索过程。
 
 ```bash
 mysql -u root -p --default-character-set=utf8mb4 < sql/01_create_database.sql
