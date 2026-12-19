@@ -1,74 +1,58 @@
 """诗歌检索、详情、全文检索与管理端写操作。"""
-from ..db import call_procedure, execute, fetch_all, fetch_one, fetch_scalar
+import json
+from decimal import Decimal, ROUND_HALF_UP
 
-_SEARCH_FROM = """
-FROM poem p
-JOIN poet pt ON pt.poet_id = p.poet_id
-"""
-
-_SEARCH_COLUMNS = """
-SELECT p.poem_id AS poemId,
-       p.title,
-       pt.name AS poetName,
-       p.creation_year AS createYear,
-       p.poem_form AS form,
-       CHAR_LENGTH(p.content) AS wordCount,
-       IFNULL((SELECT ROUND(AVG(r.score), 1)
-                 FROM poem_rating r
-                WHERE r.poem_id = p.poem_id), 0) AS avgScore,
-       (SELECT COUNT(*) FROM poem_rating r   WHERE r.poem_id = p.poem_id) AS ratingCount,
-       (SELECT COUNT(*) FROM poem_comment c  WHERE c.poem_id = p.poem_id) AS commentCount,
-       (SELECT COUNT(*) FROM poem_favorite f WHERE f.poem_id = p.poem_id) AS favoriteCount
-"""
+from ..db import call_procedure, execute, fetch_all, fetch_one, fetch_scalar, procedure_results
 
 
-def _search_condition(keyword, poet_name, genre, year_from, year_to):
-    clauses = ["p.publication_status = 'published'"]
-    params: list = []
+def search_poems(filters: dict, year_from, year_to, order_by, page, page_size):
+    def values(key):
+        return json.dumps(filters[key], ensure_ascii=False) if filters[key] else None
 
-    if keyword:
-        clauses.append("(p.title LIKE %s OR p.content LIKE %s)")
-        like = f"%{keyword}%"
-        params.extend([like, like])
-    if poet_name:
-        clauses.append("pt.name LIKE %s")
-        params.append(f"%{poet_name}%")
-    if year_from is not None:
-        clauses.append("p.creation_year >= %s")
-        params.append(year_from)
-    if year_to is not None:
-        clauses.append("p.creation_year <= %s")
-        params.append(year_to)
-    if genre:
-        clauses.append(
-            """p.poem_id IN (
-                   SELECT pg.poem_id
-                     FROM poem_genre pg
-                     JOIN genre g ON g.genre_id = pg.genre_id
-                    WHERE g.genre_name LIKE %s
-               )"""
-        )
-        params.append(f"%{genre}%")
+    # 参数顺序与 sql/09_advanced_search.sql 一致。第一组是总数，第二组是当前页。
+    params = [
+        values("keyword"), values("excludedKeyword"),
+        values("poetId"), values("excludedPoetId"),
+        values("poetName"), values("excludedPoetName"),
+        values("genre"), values("excludedGenre"),
+        year_from, year_to, values("year"), values("excludedYear"),
+        values("collectionName"), values("excludedCollectionName"),
+        order_by, page, page_size,
+    ]
+    placeholders = ", ".join(["%s"] * len(params))
+    counts, rows = procedure_results(f"CALL sp_search_poems_advanced({placeholders})", params)
+    total = counts[0]["total_count"]
+    if not rows:
+        return total, []
 
-    return " WHERE " + " AND ".join(clauses), params
-
-
-def count_poems(keyword, poet_name, genre, year_from, year_to) -> int:
-    where, params = _search_condition(keyword, poet_name, genre, year_from, year_to)
-    return int(fetch_scalar("SELECT COUNT(*) AS total " + _SEARCH_FROM + where, params))
-
-
-def search_poems(keyword, poet_name, genre, year_from, year_to, order_by, offset, limit):
-    where, params = _search_condition(keyword, poet_name, genre, year_from, year_to)
-    if order_by == 1:
-        order = " ORDER BY avgScore DESC, p.poem_id DESC"
-    elif order_by == 2:
-        order = " ORDER BY p.title ASC"
-    else:
-        order = " ORDER BY p.poem_id DESC"
-
-    sql = _SEARCH_COLUMNS + _SEARCH_FROM + where + order + " LIMIT %s OFFSET %s"
-    return fetch_all(sql, [*params, limit, offset])
+    # 09 不返回评论和收藏数，仅对当前页批量补齐，保持原接口字段。
+    ids = [row["poem_id"] for row in rows]
+    placeholders = ", ".join(["%s"] * len(ids))
+    metrics = fetch_all(
+        f"""
+        SELECT p.poem_id,
+               (SELECT COUNT(*) FROM poem_comment c WHERE c.poem_id = p.poem_id) AS commentCount,
+               (SELECT COUNT(*) FROM poem_favorite f WHERE f.poem_id = p.poem_id) AS favoriteCount
+        FROM poem p WHERE p.poem_id IN ({placeholders})
+        """,
+        ids,
+    )
+    by_id = {item["poem_id"]: item for item in metrics}
+    return total, [
+        {
+            "poemId": row["poem_id"],
+            "title": row["title"],
+            "poetName": row["poet_name"],
+            "createYear": row["creation_year"],
+            "form": row["poem_form"],
+            "wordCount": row["word_count"],
+            "avgScore": float(Decimal(str(row["avg_score"])).quantize(Decimal("0.1"), ROUND_HALF_UP)),
+            "ratingCount": row["rating_count"],
+            "commentCount": by_id[row["poem_id"]]["commentCount"],
+            "favoriteCount": by_id[row["poem_id"]]["favoriteCount"],
+        }
+        for row in rows
+    ]
 
 
 def get_poem_detail(poem_id: int) -> dict | None:

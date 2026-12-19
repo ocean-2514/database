@@ -148,6 +148,36 @@ def main():
         all(item["createYear"] is None or item["createYear"] >= 1980 for item in by_year["list"]),
         "yearFrom 过滤",
     )
+    def advanced(**params):
+        return expect_ok(anon.get("/api/poems", params), f"高级检索 {params}")
+
+    query = {"keyword": ["再别康桥", "雨巷"], "year": [1927, 1928], "pageSize": 1}
+    first_page = advanced(**query)
+    second_page = advanced(**query, page=2)
+    C.eq(first_page["total"], 2, "多关键词和年份的总数")
+    C.eq({p["title"] for p in first_page["list"] + second_page["list"]},
+         {"再别康桥", "雨巷"}, "跨页结果")
+    C.eq(advanced(**query, page=3)["list"], [], "超出末页")
+    C.eq(advanced(**query, excludedKeyword=["雨巷", "康桥"])["total"], 0, "排除所有关键词")
+    C.eq(advanced(**query, excludedYear=1928)["list"][0]["title"], "雨巷", "排除年份")
+    C.eq(advanced(**query, excludedPoetName="戴望舒")["list"][0]["title"], "再别康桥", "排除诗人")
+    C.eq(advanced(**query, genre=["现代派", "新月派"], excludedGenre="现代派")["total"],
+         1, "流派包含与排除")
+    selected = advanced(collectionName=["新月诗选", "朦胧诗选"], excludedCollectionName="朦胧诗选",
+                        yearFrom=1928, yearTo=1928)
+    C.eq([p["title"] for p in selected["list"]], ["再别康桥"], "诗集和年份范围")
+    bridge = selected["list"][0]
+    detail = expect_ok(anon.get(f"/api/poems/{bridge['poemId']}"), "对照详情统计")
+    for key in ("commentCount", "favoriteCount", "ratingCount"):
+        C.eq(bridge[key], detail[key], f"检索保留 {key}")
+    poets = {"poetId": detail["poetId"], "poetName": "戴望舒"}
+    C.eq(advanced(**query, **poets)["total"], 2, "诗人编号与姓名取并集")
+    C.eq(advanced(**query, **poets, excludedPoetId=detail["poetId"])["list"][0]["title"],
+         "雨巷", "排除诗人编号")
+    for invalid in ({"year": ["1928", "abc"]}, {"excludedPoetId": -1}, {"yearFrom": 40000},
+                    {"yearFrom": 1990, "yearTo": 1980}, {"keyword": "长" * 256}):
+        expect_error(anon.get("/api/poems", invalid), 400, "非法高级筛选参数")
+
     by_title = expect_ok(anon.get("/api/poems", {"orderBy": 2, "pageSize": 50}), "标题排序")
     titles = [item["title"] for item in by_title["list"]]
     C.eq(titles, sorted(titles), "orderBy=2 标题升序")

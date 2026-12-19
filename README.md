@@ -55,7 +55,7 @@ database/
 - 用户角色为 `user/admin`，账户状态为 `active/disabled`；管理员账户通过停用保留，不物理删除；密码字段仅保存哈希。
 - 数据库排序规则使用户名和邮箱按不区分大小写方式比较；ISBN 写入前移除连字符，并将末位 `x` 统一为大写 `X`。
 - `poem_comment.like_count` 是导入或统计值，不表示逐用户点赞关系。
-- `sp_search_poems_advanced` 为关键词、诗人、流派、年份、诗集筛选提供多值包含/排除；关键词在标题或正文中按子串匹配。当前 Django 接口尚未调用此过程，原 API 行为不变。
+- `sp_search_poems_advanced` 为关键词、诗人、流派、年份、诗集筛选提供多值包含/排除；关键词在标题或正文中按子串匹配。首页和 `GET /api/poems` 均使用此过程。
 - 高级检索中，同一筛选项的多个包含值按 OR 匹配，多个排除值按“任一命中即排除”处理；诗人 ID 与姓名是同一筛选项的两种匹配方式。关键词、诗人、流派、年份、诗集之间按 AND 组合。多值参数传 JSON 数组，`NULL` 或空数组表示不筛选；`p_year_from` 和 `p_year_to` 仍是可选的单个范围边界。
 
 ## 初始化数据库
@@ -98,7 +98,7 @@ uv run python manage.py runserver 8080
 
 | 接口 | 说明 | 数据库端 |
 | --- | --- | --- |
-| `GET /api/poems?keyword=&poetName=&genre=&yearFrom=&yearTo=&orderBy=&page=&pageSize=` | 组合检索(仅已发布), orderBy: 0最新 1评分最高 2标题 | poem JOIN poet + 动态条件(COUNT+LIMIT) |
+| `GET /api/poems` | 组合检索（仅已发布），参数见下文 | `sp_search_poems_advanced` 返回总数和当页记录，批量补齐评论数和收藏数 |
 | `GET /api/poems/fulltext?keyword=` | 中文全文检索(按相关度排序) | 存储过程 sp_fulltext_search_poems |
 | `GET /api/poems/{id}` | 诗歌详情(派生字数/作者/流派/诗集/统计) | 视图 v_poem_detail |
 | `GET /api/genres` | 流派列表 | genre 表 |
@@ -121,6 +121,23 @@ uv run python manage.py runserver 8080
 | `GET/POST/PUT/DELETE /api/admin/collections` | 诗集管理(需管理员), 新建调事务存储过程 | poetry_collection / sp_add_collection_with_poems |
 | `POST/PUT/DELETE /api/admin/genres` | 流派管理(需管理员) | genre, UNIQUE 防重名 |
 
+### 高级检索
+
+在首页输入 `康桥、雨巷` 可以同时查找两首诗。展开「排除条件」，在「排除年份」填 `1927` 后应用筛选，只保留《再别康桥》。支持顿号或英文逗号分隔，中文逗号按原文匹配。诗人栏支持姓名和 `#编号` 混用。
+
+接口沿用原单值参数，多值可以重复传同名参数，例如 `GET /api/poems?keyword=康桥&keyword=雨巷&excludedYear=1927`。Django 将多值转为存储过程要求的 JSON 数组。
+
+| 筛选项 | 包含 | 排除 |
+| --- | --- | --- |
+| 标题或正文 | `keyword` | `excludedKeyword` |
+| 诗人姓名 | `poetName` | `excludedPoetName` |
+| 诗人编号 | `poetId` | `excludedPoetId` |
+| 流派 | `genre` | `excludedGenre` |
+| 创作年份 | `year` | `excludedYear` |
+| 诗集名称 | `collectionName` | `excludedCollectionName` |
+
+单值参数 `yearFrom` 和 `yearTo` 指定闭区间，与指定年份同时生效。`orderBy` 为 0（最新收录）、1（评分优先）或 2（标题升序）。`page` 从 1 开始，`pageSize` 默认 10，最大 50。
+
 ## 前端启动
 
 前端沿用 `sps` 分支的 Vue 3 + Vue Router + Vite 实现（pnpm 管理），现直接调用 Django 接口：登录状态由 `JSESSIONID` Cookie 维护，`frontend/src/api.js` 统一解包 `{code, message, data}`，并把接口的 camelCase 字段转换成页面使用的 snake_case。
@@ -135,7 +152,7 @@ pnpm dev
 
 前端还有以下已知限制（后端暂无对应接口或能力）：
 
-- 首页只有诗人、流派、年份筛选，没有时期、诗集、体裁筛选；
+- 首页暂未提供时期、体裁筛选；
 - 管理端诗歌目录取自公开检索，只列出已发布作品，下架后刷新即不可见；新增诗歌时不能关联流派；
 - 登录只支持用户名，不支持邮箱。
 
@@ -151,7 +168,7 @@ bash scripts/init_test_db.sh
 DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 ```
 
-当前回归结果：**296/296 项断言通过**（MySQL 9.7.1）。
+当前回归结果：**341/341 项断言通过**（MySQL 8.0.46）。
 
 ## 开发约定
 

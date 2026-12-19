@@ -40,7 +40,9 @@ export async function api(path, options = {}) {
 export function queryString(params) {
   const query = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== '' && value !== null && value !== undefined) query.set(key, value)
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== '' && item != null) query.append(key, item)
+    }
   })
   return query.toString()
 }
@@ -98,8 +100,8 @@ export function fetchMe() {
 
 const SORTS = { newest: 0, score: 1, title: 2 }
 
-export function searchPoems({ keyword, poet, genre, yearFrom, yearTo, sort, page, size }) {
-  const query = queryString({ keyword, poetName: poet, genre, yearFrom, yearTo, orderBy: SORTS[sort], page, pageSize: size })
+export function searchPoems({ sort, page, size, ...filters }) {
+  const query = queryString({ ...filters, orderBy: SORTS[sort], page, pageSize: size })
   return api(`/poems?${query}`).then(toPage)
 }
 

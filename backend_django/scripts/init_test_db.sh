@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 初始化独立的接口测试库：把 sql/01-08 中的 poetry_db 替换为 poetry_db_test。
+# 初始化独立的接口测试库：把 sql/01-09 中的 poetry_db 替换为 poetry_db_test。
 # 不会修改或删除现有的 poetry_db。
 set -euo pipefail
 
@@ -40,7 +40,8 @@ for file in \
   "$ROOT_DIR/sql/05_triggers.sql" \
   "$ROOT_DIR/sql/06_procedures.sql" \
   "$ROOT_DIR/sql/07_seed_data.sql" \
-  "$ROOT_DIR/sql/08_expand_data.sql"
+  "$ROOT_DIR/sql/08_expand_data.sql" \
+  "$ROOT_DIR/sql/09_advanced_search.sql"
 do
   echo "  执行 $(basename "$file")"
   sed "s/poetry_db/$DB/g" "$file" | "${MYSQL[@]}"
