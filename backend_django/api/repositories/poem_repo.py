@@ -86,8 +86,11 @@ def get_poem_detail(poem_id: int) -> dict | None:
                pen_name AS penName,
                birth_year AS birthYear,
                death_year AS deathYear,
+               nationality,
                genres,
+               collections,
                avg_score AS avgScore,
+               rating_count AS ratingCount,
                comment_count AS commentCount,
                favorite_count AS favoriteCount
         FROM v_poem_detail

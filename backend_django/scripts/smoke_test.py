@@ -196,10 +196,36 @@ def main():
         {
             "poemId", "title", "content", "createYear", "form", "wordCount",
             "appreciation", "poetId", "poetName", "penName", "birthYear",
-            "deathYear", "genres", "avgScore", "commentCount", "favoriteCount",
+            "deathYear", "nationality", "genres", "collections", "avgScore",
+            "ratingCount", "commentCount", "favoriteCount",
         },
         "PoemDetail 字段",
     )
+    # 详情新增的三个字段直接取自 v_poem_detail，与视图逐项对照
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT nationality, collections, rating_count FROM v_poem_detail WHERE poem_id = %s",
+            [poem_id],
+        )
+        view_row = cursor.fetchone()
+    C.eq(
+        (detail["nationality"], detail["collections"], detail["ratingCount"]),
+        (view_row[0], view_row[1], view_row[2]),
+        "详情 nationality/collections/ratingCount 与视图一致",
+    )
+    # 种子里存在既有评分又收录于诗集的诗歌：这三个字段不能恒为空
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT poem_id FROM v_poem_detail "
+            "WHERE rating_count > 0 AND collections <> '' ORDER BY poem_id LIMIT 1"
+        )
+        seed_row = cursor.fetchone()
+    C.check(seed_row is not None, "种子数据含既有评分又收录诗集的诗歌")
+    if seed_row is not None:
+        rich = expect_ok(anon.get(f"/api/poems/{seed_row[0]}"), "有评分和诗集的诗歌详情")
+        C.check(rich["ratingCount"] >= 1, "详情 ratingCount > 0")
+        C.check(bool(rich["collections"]), "详情 collections 非空")
+        C.check(bool(rich["nationality"]), "详情 nationality 非空")
 
     genres = expect_ok(anon.get("/api/genres"), "流派列表")
     C.check(len(genres) >= 4, "种子流派 >= 4")

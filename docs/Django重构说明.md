@@ -61,7 +61,7 @@
 字段名保持 camelCase，例如：
 
 - 列表：`poemId/title/poetName/createYear/form/wordCount/avgScore/ratingCount/commentCount/favoriteCount`
-- 详情：`poemId/title/content/createYear/form/wordCount/appreciation/poetId/poetName/penName/birthYear/deathYear/genres/avgScore/commentCount/favoriteCount`
+- 详情：`poemId/title/content/createYear/form/wordCount/appreciation/poetId/poetName/penName/birthYear/deathYear/nationality/genres/collections/avgScore/ratingCount/commentCount/favoriteCount`
 - 用户：`userId/username/email/role/status/registerTime`
 - 收藏：`poemId/title/poetName/createYear/form/avgScore/favoriteType/favoriteTime`
 - 评论：`commentId/username/content/likeCount/commentTime`

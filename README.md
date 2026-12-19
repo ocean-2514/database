@@ -19,6 +19,12 @@ database/
 │   ├── poetry_backend/                    # 配置/入口
 │   ├── api/                               # 视图、业务、原生 SQL
 │   └── scripts/                           # 测试库初始化与 33 接口回归
+├── frontend/                              # Vue 3 + Vite 前端(取自 sps 分支, 已适配 Django 接口)
+│   ├── package.json / pnpm-lock.yaml       # pnpm 管理
+│   ├── vite.config.js                     # 开发服务器 5173, /api 代理到 8080
+│   └── src/
+│       ├── api.js                         # 请求封装 + 接口适配 + 字段转换
+│       └── views/                         # 检索、详情、登录、收藏、管理
 ├── docs/
 │   ├── 子任务1-3_需求与数据库设计.md      # 设计基准
 │   ├── Django重构说明.md                  # 架构映射、契约与验证结果
@@ -94,7 +100,7 @@ uv run python manage.py runserver 8080
 | --- | --- | --- |
 | `GET /api/poems?keyword=&poetName=&genre=&yearFrom=&yearTo=&orderBy=&page=&pageSize=` | 组合检索(仅已发布), orderBy: 0最新 1评分最高 2标题 | poem JOIN poet + 动态条件(COUNT+LIMIT) |
 | `GET /api/poems/fulltext?keyword=` | 中文全文检索(按相关度排序) | 存储过程 sp_fulltext_search_poems |
-| `GET /api/poems/{id}` | 诗歌详情(派生字数/作者/流派/统计) | 视图 v_poem_detail |
+| `GET /api/poems/{id}` | 诗歌详情(派生字数/作者/流派/诗集/统计) | 视图 v_poem_detail |
 | `GET /api/genres` | 流派列表 | genre 表 |
 | `POST /api/auth/register` | 注册, JSON: `{username, password, email}`(邮箱必填) | 存储过程 sp_register_user(OUT 回填ID) |
 | `POST /api/auth/login` | 登录, 成功后 Set-Cookie | BCrypt 校验 + app_user 表 |
@@ -115,6 +121,24 @@ uv run python manage.py runserver 8080
 | `GET/POST/PUT/DELETE /api/admin/collections` | 诗集管理(需管理员), 新建调事务存储过程 | poetry_collection / sp_add_collection_with_poems |
 | `POST/PUT/DELETE /api/admin/genres` | 流派管理(需管理员) | genre, UNIQUE 防重名 |
 
+## 前端启动
+
+前端沿用 `sps` 分支的 Vue 3 + Vue Router + Vite 实现（pnpm 管理），现直接调用 Django 接口：登录状态由 `JSESSIONID` Cookie 维护，`frontend/src/api.js` 统一解包 `{code, message, data}`，并把接口的 camelCase 字段转换成页面使用的 snake_case。
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+访问 `http://localhost:5173`。开发服务器把 `/api` 代理到 `http://localhost:8080`，因此要先按上一节启动 Django 服务端。
+
+前端还有以下已知限制（后端暂无对应接口或能力）：
+
+- 首页只有诗人、流派、年份筛选，没有时期、诗集、体裁筛选；
+- 管理端诗歌目录取自公开检索，只列出已发布作品，下架后刷新即不可见；新增诗歌时不能关联流派；
+- 登录只支持用户名，不支持邮箱。
+
 ## 测试
 
 回归测试使用独立的 `poetry_db_test`，不会污染 `poetry_db`：
@@ -127,7 +151,7 @@ bash scripts/init_test_db.sh
 DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 ```
 
-当前回归结果：**289/289 项断言通过**（MySQL 9.7.1）。
+当前回归结果：**296/296 项断言通过**（MySQL 9.7.1）。
 
 ## 开发约定
 

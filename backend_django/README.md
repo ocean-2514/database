@@ -111,7 +111,7 @@ bash scripts/init_test_db.sh
 DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 ```
 
-当前结果：**289/289 项断言通过**，覆盖公开检索、详情、全文检索、流派、注册/登录/me/登出、收藏、评分、评论、权限分支、管理端四类 CRUD、下架/恢复、触发器与外键拦截、CORS 预检和 Cookie 名。
+当前结果：**296/296 项断言通过**，覆盖公开检索、详情、全文检索、流派、注册/登录/me/登出、收藏、评分、评论、权限分支、管理端四类 CRUD、下架/恢复、触发器与外键拦截、CORS 预检和 Cookie 名。
 
 ## 与原 Java 实现的对应关系（历史对照）
 
@@ -154,5 +154,5 @@ DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 - **MySQL 版本**：需要 8.0.16+（CHECK 约束强制生效、ngram 全文索引）。本机实测 MySQL 9.7.1。
 - **中文乱码**：初始化时带 `--default-character-set=utf8mb4`；Django 连接已设置 `charset=utf8mb4`。
 - **PyMySQL 认证失败**：MySQL 8+ 默认 `caching_sha2_password`，项目已通过 `pymysql[rsa]` 安装 `cryptography`。
-- **端口占用**：`runserver 8080` 与原 Java 版相同；如 8080 被占用可改用其他端口，前端 `baseURL` 同步调整。
+- **端口占用**：`runserver 8080` 与原 Java 版相同；如 8080 被占用可改用其他端口，并同步修改 `frontend/vite.config.js` 中 `/api` 代理的目标地址。
 - **测试库安全**：`init_test_db.sh` 只允许数据库名以 `_test` 结尾，并会 `DROP DATABASE` 后重建；不要把它指向 `poetry_db`。

@@ -5,6 +5,10 @@ __pycache__/
 .env
 *.sqlite3
 
+# Vue / Vite
+frontend/node_modules/
+frontend/dist/
+
 # IDE / Tool caches
 .idea/
 .vscode/
