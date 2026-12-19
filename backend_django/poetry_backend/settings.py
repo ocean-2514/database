@@ -1,6 +1,6 @@
 """Django settings for the poetry management system.
 
-数据库仍使用项目根目录 sql/01-08 初始化的 poetry_db。
+数据库仍使用项目根目录 sql/01-09 初始化的 poetry_db。
 所有业务 SQL 都是手写原生 SQL，因此不定义 Django model、不生成迁移。
 """
 import os

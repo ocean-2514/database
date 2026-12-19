@@ -1,6 +1,6 @@
 # Django 服务端
 
-这是原 Spring Boot 后端的 Django 重写版本，保留原有 33 个接口、统一响应格式、业务规则和 MySQL 数据库对象。重构完成后原 Java `backend/` 目录已移除，当前仓库只保留本目录。数据库仍然是项目根目录 `sql/01`—`sql/08` 初始化的 `poetry_db`，不新增框架表，也不需要执行 Django migration。
+这是原 Spring Boot 后端的 Django 重写版本，保留原有 33 个接口、统一响应格式、业务规则和 MySQL 数据库对象。重构完成后原 Java `backend/` 目录已移除，当前仓库只保留本目录。数据库仍然是项目根目录 `sql/01`—`sql/09` 初始化的 `poetry_db`，不新增框架表，也不需要执行 Django migration。
 
 ## 技术栈
 
@@ -42,14 +42,14 @@ backend_django/
 
 ### 1. 初始化数据库
 
-与原 Java 版完全相同，在项目根目录执行 `sql/01`—`sql/08`（或 `01_poetry_schema_mysql.sql` + 后续脚本）：
+在项目根目录执行 `sql/01`—`sql/09`（或 `01_poetry_schema_mysql.sql` + 后续脚本）：
 
 ```bash
 mysql -u root -p --default-character-set=utf8mb4 < sql/01_create_database.sql
-# 依次执行 02 ... 08
+# 依次执行 02 ... 09
 ```
 
-脚本不会删除已有数据库；本地重建前需自行 `DROP DATABASE poetry_db;`。
+已导入 01—08 的数据库只需追加执行 `sql/09_advanced_search.sql`。组合检索的多值参数和示例见[高级检索](../README.md#高级检索)。
 
 ### 2. 安装依赖
 
@@ -111,7 +111,7 @@ bash scripts/init_test_db.sh
 DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 ```
 
-当前结果：**296/296 项断言通过**，覆盖公开检索、详情、全文检索、流派、注册/登录/me/登出、收藏、评分、评论、权限分支、管理端四类 CRUD、下架/恢复、触发器与外键拦截、CORS 预检和 Cookie 名。
+当前结果：**341/341 项断言通过**，覆盖公开检索、详情、全文检索、流派、注册/登录/me/登出、收藏、评分、评论、权限分支、管理端四类 CRUD、下架/恢复、触发器与外键拦截、CORS 预检和 Cookie 名。
 
 ## 与原 Java 实现的对应关系（历史对照）
 
@@ -131,7 +131,7 @@ DB_NAME=poetry_db_test uv run python scripts/smoke_test.py
 数据库对象的使用位置：
 
 - 视图：`v_poem_detail`（详情）、`v_collection_catalog`（诗集目录）；
-- 存储过程：`sp_register_user`（注册）、`sp_fulltext_search_poems`（全文检索）、`sp_add_collection_with_poems`（事务式新建诗集）；
+- 存储过程：`sp_search_poems_advanced`（组合检索）、`sp_register_user`（注册）、`sp_fulltext_search_poems`（全文检索）、`sp_add_collection_with_poems`（事务式新建诗集）；
 - 触发器：`trg_poet_bd`（删除有作品的诗人）、`trg_app_user_bd`、`trg_rating_bi/bu`；
 - 约束：UNIQUE、CHECK、外键 RESTRICT/CASCADE 全部保留。
 

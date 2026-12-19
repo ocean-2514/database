@@ -50,14 +50,22 @@ def execute(sql: str, params: list | tuple | None = None) -> tuple[int, int]:
         return cursor.rowcount, cursor.lastrowid
 
 
-def call_procedure(sql: str, params: list | tuple | None = None) -> list[dict]:
-    """调用返回结果集的存储过程，并消费掉可能存在的后续结果集。"""
+def procedure_results(sql: str, params: list | tuple) -> list[list[dict]]:
+    """依次读完所有结果集，保留空页，跳过 MySQL 在 CALL 末尾返回的状态。"""
+    results = []
     with connection.cursor() as cursor:
-        cursor.execute(sql, params or [])
-        rows = _rows(cursor)
-        while cursor.nextset():
-            pass
-        return rows
+        cursor.execute(sql, params)
+        while True:
+            if cursor.description is not None:
+                results.append(_rows(cursor))
+            if not cursor.nextset():
+                break
+    return results
+
+
+def call_procedure(sql: str, params: list | tuple | None = None) -> list[dict]:
+    results = procedure_results(sql, params or [])
+    return results[0] if results else []
 
 
 def call_procedure_with_out(
