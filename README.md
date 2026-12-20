@@ -19,6 +19,7 @@ database/
 │   ├── poetry_backend/                    # 配置/入口
 │   ├── api/                               # 视图、业务、原生 SQL
 │   └── scripts/                           # 测试库初始化与 33 接口回归
+├── data_expansion/                        # 现代诗歌扩充数据集(JSON、来源说明、采集与生成 SQL 脚本)
 ├── frontend/                              # Vue 3 + Vite 前端(取自 sps 分支, 已适配 Django 接口)
 │   ├── package.json / pnpm-lock.yaml       # pnpm 管理
 │   ├── vite.config.js                     # 开发服务器 5173, /api 代理到 8080
@@ -40,8 +41,8 @@ database/
     ├── 04_views.sql                       # 列表、详情、诗集目录视图
     ├── 05_triggers.sql                    # 删除保护、评分时间校验(4 个触发器)
     ├── 06_procedures.sql                  # 检索、注册、事务式诗集收录(4 个存储过程)
-    ├── 07_seed_data.sql
-    ├── 08_expand_data.sql
+    ├── 07_seed_data.sql                   # 初始数据: 6 首现代诗(全篇) + 演示用户与互动
+    ├── 08_expand_data.sql                 # 扩充数据: 原 13 首补全 + 70 诗人/22 诗集/12 流派/44 首诗(幂等)
     ├── 09_advanced_search.sql             # 多值包含/排除检索(独立安装)
     └── 01_poetry_schema_mysql.sql         # 01—03 的单文件合并版本
 ```
@@ -61,6 +62,8 @@ database/
 ## 初始化数据库
 
 在 MySQL 客户端依次执行 `sql/01_create_database.sql` 至 `sql/08_expand_data.sql`，再执行 `sql/09_advanced_search.sql`。若只需创建数据库和结构，可执行 `01`、`02`、`03`；`01_poetry_schema_mysql.sql` 是这三步的合并版本，不要与前三个脚本重复执行。已有数据库只需单独执行 `09_advanced_search.sql` 即可安装高级检索过程。
+
+`07` 与 `08` 合起来是现代诗歌的完整演示数据：原有 19 首现代诗（正文均为完整篇目）+ 扩充的 70 位诗人、22 部诗集、12 个流派、44 首诗（中国公版现代诗 6 首 + 外国公版诗 38 首）及相应流派归属与诗集收录关系，共 88 位诗人、63 首诗、17 个流派、26 部诗集。`08` 可重复执行（按名称/标题判重，幂等）；`07` 是初始种子脚本，需在新建库上执行。扩充数据的来源、字段说明与生成脚本见 `data_expansion/`。
 
 ```bash
 mysql -u root -p --default-character-set=utf8mb4 < sql/01_create_database.sql

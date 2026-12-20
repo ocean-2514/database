@@ -9,6 +9,10 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 
+# 扩充数据资料与设计原型（不入库）
+data_expansion/
+原型/
+
 # IDE / Tool caches
 .idea/
 .vscode/
