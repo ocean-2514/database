@@ -9,6 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/ma-shan-zheng": "5.3.2",
+    "@fontsource/noto-serif-sc": "5.3.2",
+    "lxgw-wenkai-webfont": "1.7.0",
     "vue": "3.5.22",
     "vue-router": "4.5.1"
   },

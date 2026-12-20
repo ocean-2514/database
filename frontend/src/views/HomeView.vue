@@ -86,6 +86,9 @@ onMounted(async () => {
     <p class="eyebrow">在字句之间，重逢一首诗</p>
     <h1>寻诗，也寻见<br><em>时间的回声</em></h1>
     <form class="search-bar" @submit.prevent="load(true)">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5"/><path d="M16 15.8l4.6 4.6"/>
+      </svg>
       <input v-model.trim="form.keyword" placeholder="搜标题或正文，多个词用顿号隔开" aria-label="关键词" />
       <button class="primary" type="submit">检索诗歌</button>
     </form>
