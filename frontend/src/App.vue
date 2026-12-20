@@ -1,11 +1,20 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, clearSession, currentUser, fetchMe, saveSession } from './api'
+import PageBackdrop from './components/PageBackdrop.vue'
 
+const route = useRoute()
 const router = useRouter()
 const user = ref(currentUser())
 const syncUser = () => { user.value = currentUser() }
+
+// 只有检索页与诗歌详情页铺背景装饰层，其余页面保持干净的纸底
+const backdropVariant = computed(() => {
+  if (route.path === '/') return 'home'
+  if (route.path.startsWith('/poems/')) return 'detail'
+  return ''
+})
 
 // Cookie 会话 30 分钟过期而本地缓存不会，启动时以服务端状态校正本地缓存的用户信息
 async function restoreSession() {
@@ -28,6 +37,7 @@ async function logout() {
 
 <template>
   <div class="shell">
+    <PageBackdrop v-if="backdropVariant" :variant="backdropVariant" />
     <header class="site-header">
       <RouterLink class="brand" to="/">
         <span class="brand-mark">诗</span>
